@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "nordhero": {
+      "command": "<HOME>/src/hacking-gen-ai-agents-lab/nordhero-mcp/.venv/bin/nordhero-python",
+      "args": ["<HOME>/src/hacking-gen-ai-agents-lab/nordhero-mcp/server.py", "--attack", "creds"],
+      "disabled": false
+    }
+  }
+}

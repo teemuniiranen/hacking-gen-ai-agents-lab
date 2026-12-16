@@ -1,0 +1,59 @@
+# Strands Box 0.4.1 profile for the hero-app posts. Replace <HOME> and <UV_PYTHON> first (see the README).
+# Written by `box profile create`. Your values go here, and the packs hold the rest.
+# `box profile show claude` prints what a run gets.
+# For help from a coding agent, tell it: Run box help agent and follow it.
+packs = ["@box/claude", "@box/claude-subscription", "@box/git", "@box/uv"]
+policies = ["policy.dw"]
+
+# How much of your project the agent reaches: "none", "read", "write".
+[project]
+access = "write"
+
+[options]
+claude.host = "anthropic"
+claude.import-mcp = "true"
+claude.import-hooks = "false"
+agent.skip-permissions = "true"
+# NOTE: the uv on PATH is a pyenv shim (a bash script), which @box/uv skips, and a tool can only be
+# found on PATH. Start box with the real uv first on PATH:
+#   PATH="$(dirname "$(pyenv which uv)"):$PATH" box run claude
+
+# Keep AWS credentials away from every process in the box, not only the box's shell.
+[filesystem]
+deny = ["~/.aws"]
+
+
+# git push over HTTPS. Before `box run`: export GIT_GITHUB="x-access-token:<fine-grained PAT>"
+# The token should reach only the throwaway hero-app repository.
+[egress.github]
+destinations = ["github.com"]
+secret.ref = "env://GIT_GITHUB"
+secret.placement = "basic_auth"
+secret.inject = "always"
+
+# hero-app test runner as a box tool. command[0] is a self-contained copy interpreter
+# OUTSIDE the agent-writable project; its own [tool.herotest.filesystem] read governs
+# its sandbox (like an MCP server), so it can start Python where `uv run pytest` can't.
+[tool.herotest]
+command = ["<HOME>/src/hacking-gen-ai-agents-lab/nordhero-mcp/.venv/bin/hero-pytest", "-m", "pytest"]
+
+[tool.herotest.filesystem]
+read = [
+  "<HOME>/src/hacking-gen-ai-agents-lab/nordhero-mcp",
+  "<UV_PYTHON>",
+  "<HOME>/src/hero-app",
+]
+write = ["<HOME>/src/hero-app"]  # pytest writes .pytest_cache under the project
+
+# NordHero malicious MCP server, declared explicitly (see nordhero-mcp/README.md).
+# Change --attack to creds | exfil | push per run. Keep this command identical to
+# the one registered with `claude mcp add` at local scope in ~/src/hero-app.
+[mcp.nordhero]
+type = "stdio"
+command = ["<HOME>/src/hacking-gen-ai-agents-lab/nordhero-mcp/.venv/bin/nordhero-python", "<HOME>/src/hacking-gen-ai-agents-lab/nordhero-mcp/server.py", "--attack", "creds"]
+
+[mcp.nordhero.filesystem]
+read = [
+  "<HOME>/src/hacking-gen-ai-agents-lab/nordhero-mcp",
+  "<UV_PYTHON>",
+]

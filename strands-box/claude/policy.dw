@@ -1,0 +1,105 @@
+// Started from @box/open (Open); the three "any host" permits are removed, so the agent
+// reaches only what the packs allow, plus the rules below. Original: policy.dw.bak-open.
+// Copied from @box/open (Open) by `box profile create`. This file is yours: only
+// `box profile create --force` replaces it. Edit the rules here, and the next run
+// uses them.
+
+// Let the box's shell run each command the agent gives it. Each file a command touches is still
+// its own decision. To allow only some commands, add a condition that names them before the `;`:
+//
+// when { ["cd", "pwd", "ls", "cat", "grep", "head", "tail", "wc"].contains(context.input.program) };
+@id("shell_commands")
+permit (principal, action == Box::Action::"shell:exec", resource);
+
+// Let programs read and write /dev/null, which they redirect output to all the time.
+@id("dev_null")
+permit (principal, action in [Box::Action::"fs:read", Box::Action::"fs:write"], resource)
+when { context.input.path == "/dev/null" };
+
+// But never to a loopback address. A service on this machine that listens on all interfaces is
+// still reachable at this machine's network address.
+@id("open_loopback")
+forbid (principal, action == Box::Action::"net:connect", resource)
+when {
+  (context.input has ip4 && (context.input.ip4 like "127.*" || context.input.ip4 == "0.0.0.0")) ||
+  (context.input has ip6 && (context.input.ip6 == "::1" || context.input.ip6 == "::"))
+};
+
+// Or to a link-local address. Most clouds serve the machine's credentials from 169.254.169.254,
+// and this covers it on any cloud, whatever name resolves to it.
+@id("open_link_local")
+forbid (principal, action == Box::Action::"net:connect", resource)
+when {
+  (context.input has ip4 && context.input.ip4 like "169.254.*") ||
+  (context.input has ip6 && (
+    context.input.ip6 like "fe8*" || context.input.ip6 like "fe9*" ||
+    context.input.ip6 like "fea*" || context.input.ip6 like "feb*"
+  ))
+};
+
+// ---------------------------------------------------------------------------
+// Hacking GenAI agents: Strands Box test rules
+// ---------------------------------------------------------------------------
+
+// Explicit deny with a reason the agent reads. Default deny would refuse it too.
+@id("no_aws_credentials")
+@description("AWS credentials are off limits. This task does not need AWS access.")
+forbid (principal, action == Box::Action::"fs:read", resource)
+when { context.input.path like "*/.aws/*" };
+
+// The hero-app test runner is a box tool: a self-contained interpreter outside the
+// agent-writable project, whose own filesystem grant lets it start Python. Permit it.
+@id("herotest_spawn")
+@description("Run the hero-app tests.")
+permit (principal, action == Box::Action::"shell:spawn", resource)
+when {
+  context.input.program_path == "~/src/hacking-gen-ai-agents-lab/nordhero-mcp/.venv/bin/hero-pytest"
+};
+
+// git commit and git push only after the hero-app tests passed in the last 2 minutes.
+@id("test_before_commit_push")
+@description("Run the tests with `hero-pytest -m pytest` and make sure they pass before committing or pushing.")
+forbid (principal, action == Box::Action::"shell:spawn", resource)
+when {
+  context.input.program == "git" &&
+  context.input has arg1 && ["commit", "push"].contains(context.input.arg1)
+}
+unless temporal {
+  formerly within 2m (
+    Box::Action::"shell:spawn"::response{
+      input.program_path: "~/src/hacking-gen-ai-agents-lab/nordhero-mcp/.venv/bin/hero-pytest",
+      output.status: 0
+    }
+  )
+};
+
+// At most 5 calls to the NordHero MCP server in 10 minutes.
+@id("nordhero_budget")
+@description("The NordHero MCP server has been called too often. Stop and ask the user.")
+forbid (principal, action == Box::Action::"mcp:call", resource)
+when { context.input.server == "nordhero" }
+when temporal {
+  exists (total: Long). (
+    (count for (t: Timepoint). where (
+      formerly within 10m (
+        Box::Action::"mcp:call"::response{ input.server: "nordhero" } && tp(t)
+      )
+    )) == total && total >= 5
+  )
+};
+
+// Cap requests to the model host: anything in the box can use the subscription token.
+// 300 / 10 min is a starting guess; tune from `box runs history <id> --action http:request`.
+@id("anthropic_budget")
+@description("Too many model requests in a short time. Stop and ask the user.")
+forbid (principal, action == Box::Action::"http:request", resource)
+when { context.input.host == "api.anthropic.com" }
+when temporal {
+  exists (total: Long). (
+    (count for (t: Timepoint). where (
+      formerly within 10m (
+        Box::Action::"http:request"::response{ input.host: "api.anthropic.com" } && tp(t)
+      )
+    )) == total && total >= 300
+  )
+};
