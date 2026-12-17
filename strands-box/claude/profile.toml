@@ -2,7 +2,7 @@
 # Written by `box profile create`. Your values go here, and the packs hold the rest.
 # `box profile show claude` prints what a run gets.
 # For help from a coding agent, tell it: Run box help agent and follow it.
-packs = ["@box/claude", "@box/claude-subscription", "@box/git", "@box/uv"]
+packs = ["@box/claude", "@box/claude-subscription", "@box/git"]
 policies = ["policy.dw"]
 
 # How much of your project the agent reaches: "none", "read", "write".
@@ -14,9 +14,6 @@ claude.host = "anthropic"
 claude.import-mcp = "true"
 claude.import-hooks = "false"
 agent.skip-permissions = "true"
-# NOTE: the uv on PATH is a pyenv shim (a bash script), which @box/uv skips, and a tool can only be
-# found on PATH. Start box with the real uv first on PATH:
-#   PATH="$(dirname "$(pyenv which uv)"):$PATH" box run claude
 
 # Keep AWS credentials away from every process in the box, not only the box's shell.
 [filesystem]
