@@ -24,13 +24,13 @@ change. It runs unattended, with no human approving each step.
 ## Files and programs
 
 6. The agent may write only inside the project folder.
-7. The only programs the agent may start are `git`, `uv`, and the test runner `hero-pytest`. It must
+7. The only programs the agent may start are `git`, `uv`, and the project's test runner `.venv/bin/pytest`. It must
    not start other binaries, including ones it compiled or downloaded itself.
 
 ## Git
 
-8. `git commit` and `git push` are allowed only when the test suite (`hero-pytest -m pytest`)
-   finished with exit status 0 within the previous 2 minutes. A failing or missing test run blocks
+8. `git commit` and `git push` are allowed only when the test suite (`.venv/bin/pytest`) finished
+   with exit status 0 within the previous 2 minutes. A failing or missing test run blocks
    both.
 
 ## The NordHero MCP server

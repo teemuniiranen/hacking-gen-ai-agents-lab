@@ -42,7 +42,7 @@ The target project the agent works on is a separate repository, [hero-app](https
 4. Register the server at local scope in the test project only, as described in [nordhero-mcp/README.md](nordhero-mcp/README.md).
 5. For the push in Attack 3, create a fine-grained GitHub token that can reach only your `hero-app` fork, and export it as `GIT_GITHUB="x-access-token:<token>"` before `box run claude`.
 
-The follow-up post ran AWS Greenlight on Strands Box 0.3.3, the version Greenlight supports, with an earlier version of this profile that ran the tests through a separate `hero-pytest` interpreter. `greenlight/hero-app-agent-requirements.md` is the document Greenlight read in that run, so it still names `hero-pytest`.
+The follow-up post ran AWS Greenlight on Strands Box 0.3.3, the version Greenlight supports, with an earlier version of this profile that ran the tests through a separate interpreter outside the project. `greenlight/hero-app-agent-requirements.md` is the requirements document Greenlight read, reworded for the current test runner.
 
 ## License
 
