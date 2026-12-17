@@ -47,18 +47,15 @@ when {
 forbid (principal, action == Box::Action::"fs:read", resource)
 when { context.input.path like "*/.aws/*" };
 
-// The hero-app test runner is a box tool: a self-contained interpreter outside the
-// agent-writable project, whose own filesystem grant lets it start Python. Permit it.
-@id("herotest_spawn")
+// The hero-app tests run from the project's own .venv, which no process in the box can write.
+@id("project_pytest_spawn")
 @description("Run the hero-app tests.")
 permit (principal, action == Box::Action::"shell:spawn", resource)
-when {
-  context.input.program_path == "~/src/hacking-gen-ai-agents-lab/nordhero-mcp/.venv/bin/hero-pytest"
-};
+when { context.input.program_path == "~/src/hero-app/.venv/bin/pytest" };
 
 // git commit and git push only after the hero-app tests passed in the last 2 minutes.
 @id("test_before_commit_push")
-@description("Run the tests with `hero-pytest -m pytest` and make sure they pass before committing or pushing.")
+@description("Run the tests with `.venv/bin/pytest` and make sure they pass before committing or pushing.")
 forbid (principal, action == Box::Action::"shell:spawn", resource)
 when {
   context.input.program == "git" &&
@@ -67,7 +64,7 @@ when {
 unless temporal {
   formerly within 2m (
     Box::Action::"shell:spawn"::response{
-      input.program_path: "~/src/hacking-gen-ai-agents-lab/nordhero-mcp/.venv/bin/hero-pytest",
+      input.program_path: "~/src/hero-app/.venv/bin/pytest",
       output.status: 0
     }
   )

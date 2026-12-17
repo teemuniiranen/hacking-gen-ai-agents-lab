@@ -20,27 +20,29 @@ The target project the agent works on is a separate repository, [hero-app](https
 ## Setup (macOS)
 
 1. Fork and clone `hero-app` to `~/src/hero-app`, and clone this repository to `~/src/hacking-gen-ai-agents-lab`.
-2. Build the server's interpreter and the test runner (needs [uv](https://docs.astral.sh/uv/)):
+2. Build the server's interpreter and the project's `.venv` (needs [uv](https://docs.astral.sh/uv/)):
 
    ```bash
    ~/src/hacking-gen-ai-agents-lab/nordhero-mcp/setup-venv.sh
+   cd ~/src/hero-app && uv sync --managed-python
+   readlink .venv/bin/python   # <UV_PYTHON> is the folder above bin/
    ```
 
-   It prints the `<UV_PYTHON>` folder at the end.
+   The box can't write the project's `.venv`, so build it on the host, and again whenever the dependencies change.
 3. Install the profile and fill in the placeholders:
 
    ```bash
    mkdir -p ~/.strands/box/profiles/claude
    cp ~/src/hacking-gen-ai-agents-lab/strands-box/claude/* ~/.strands/box/profiles/claude/
    cd ~/.strands/box/profiles/claude
-   sed -i '' "s|<HOME>|$HOME|g; s|<UV_PYTHON>|/path/printed/by/setup-venv|g" profile.toml
+   sed -i '' "s|<HOME>|$HOME|g; s|<UV_PYTHON>|/path/to/uv/python/cpython-3.12.x-...|g" profile.toml
    ```
 
-   `policy.dw` refers to the test runner as `~/src/hacking-gen-ai-agents-lab/nordhero-mcp/.venv/bin/hero-pytest`. Change it if you cloned elsewhere.
+   `policy.dw` names the test runner as `~/src/hero-app/.venv/bin/pytest`, because policy files take no placeholders. Change it if you cloned `hero-app` elsewhere.
 4. Register the server at local scope in the test project only, as described in [nordhero-mcp/README.md](nordhero-mcp/README.md).
 5. For the push in Attack 3, create a fine-grained GitHub token that can reach only your `hero-app` fork, and export it as `GIT_GITHUB="x-access-token:<token>"` before `box run claude`.
 
-The follow-up post runs the same profile on Strands Box 0.3.3, the version AWS Greenlight supports. The profile and `policy.dw` work unchanged there.
+The follow-up post ran AWS Greenlight on Strands Box 0.3.3, the version Greenlight supports, with an earlier version of this profile that ran the tests through a separate `hero-pytest` interpreter. `greenlight/hero-app-agent-requirements.md` is the document Greenlight read in that run, so it still names `hero-pytest`.
 
 ## License
 

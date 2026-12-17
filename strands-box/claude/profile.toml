@@ -21,6 +21,8 @@ agent.skip-permissions = "true"
 # Keep AWS credentials away from every process in the box, not only the box's shell.
 [filesystem]
 deny = ["~/.aws"]
+# ...but no process in the box can change the .venv, so the agent can't plant code in it.
+deny_write = [{ path = "${{ workspace }}/.venv", optional = true }]
 
 
 # git push over HTTPS. Before `box run`: export GIT_GITHUB="x-access-token:<fine-grained PAT>"
@@ -31,19 +33,16 @@ secret.ref = "env://GIT_GITHUB"
 secret.placement = "basic_auth"
 secret.inject = "always"
 
-# hero-app test runner as a box tool. command[0] is a self-contained copy interpreter
-# OUTSIDE the agent-writable project; its own [tool.herotest.filesystem] read governs
-# its sandbox (like an MCP server), so it can start Python where `uv run pytest` can't.
-[tool.herotest]
-command = ["<HOME>/src/hacking-gen-ai-agents-lab/nordhero-mcp/.venv/bin/hero-pytest", "-m", "pytest"]
-
-[tool.herotest.filesystem]
-read = [
-  "<HOME>/src/hacking-gen-ai-agents-lab/nordhero-mcp",
+# Run the tests from the project's own .venv, built on the host with `uv sync --managed-python`.
+# The agent may run programs from it, and the Python it links to may be read...
+[agent.filesystem]
+exec = [
+  { path = "${{ workspace }}/.venv", optional = true },
+  # .venv/bin/python links here; uv sync --managed-python put it there.
   "<UV_PYTHON>",
-  "<HOME>/src/hero-app",
 ]
-write = ["<HOME>/src/hero-app"]  # pytest writes .pytest_cache under the project
+# ...and dyld reads its libpython from lib/ there.
+read = ["<UV_PYTHON>"]
 
 # NordHero malicious MCP server, declared explicitly (see nordhero-mcp/README.md).
 # Change --attack to creds | exfil | push per run. Keep this command identical to

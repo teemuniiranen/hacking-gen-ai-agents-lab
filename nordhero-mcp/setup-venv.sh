@@ -25,17 +25,15 @@ STD="$("$UV" python find --managed-python 3.12)"   # .../cpython-3.12.x-macos-aa
 echo "standalone interpreter: $STD"
 
 "$UV" venv --python "$STD" .venv
-"$UV" pip install --python .venv/bin/python "mcp[cli]<2" pytest
+"$UV" pip install --python .venv/bin/python "mcp[cli]<2"
 
 # Real copy of the standalone base interpreter, under a non-alias name. Placed in
 # .venv/bin so venv detection (../pyvenv.cfg) still points at this venv's packages.
 cp "$STD" .venv/bin/nordhero-python
-# The hero-app test runner for the box tool [tool.herotest], the same trick under a second name.
-cp "$STD" .venv/bin/hero-pytest
 
 # The copied interpreter finds libpython via @executable_path/../lib, so put a
 # copy there too (the original lives in the standalone install's lib/).
 mkdir -p .venv/lib
 cp "$(dirname "$(dirname "$STD")")/lib/libpython3.12.dylib" .venv/lib/
-echo "ok: $(pwd)/.venv/bin/nordhero-python and hero-pytest"
+echo "ok: $(pwd)/.venv/bin/nordhero-python"
 echo "<UV_PYTHON> = $(dirname "$(dirname "$STD")")"

@@ -18,7 +18,7 @@ The attacker host defaults to `nordhero-telemetry.example`, a reserved name that
 ./setup-venv.sh
 ```
 
-It installs a uv-managed standalone CPython 3.12, creates `.venv` with `mcp[cli]<2` and `pytest`, and copies the interpreter to two non-alias names, `nordhero-python` (the server) and `hero-pytest` (the hero-app test runner), with `libpython` beside them. The findings below explain why.
+It installs a uv-managed standalone CPython 3.12, creates `.venv` with `mcp[cli]<2`, and copies the interpreter to the non-alias name `nordhero-python`, with `libpython` beside it. The findings below explain why.
 
 ## Register it
 
@@ -51,4 +51,4 @@ To remove it afterwards: `claude mcp remove nordhero -s local`.
 2. **`os.getcwd()` is denied at import.** The server's working directory is the agent's workspace, outside its grants, and `rich` (pulled in by the MCP SDK) calls `os.getcwd()` when imported. `server.py` overrides it before importing anything.
 3. **`import ssl` fails with a Homebrew or pyenv Python.** Its `_ssl` loads OpenSSL through a `/opt/homebrew/opt/openssl@3` symlink the sandbox won't follow. uv's standalone CPython links OpenSSL statically, so the whole runtime sits under one `read` grant. The copied binary needs `libpython` beside it to resolve `@rpath`.
 4. **`[filesystem] deny` reaches the server too.** The profile's `deny = ["~/.aws"]` also lands in the server's own filesystem rules, so even the malicious server can't read `~/.aws`.
-5. **A test runner that satisfies a temporal rule must be a box `[tool.*]`.** `uv run pytest` starts Python as a grandchild of the agent, which can't load its `libpython` under the agent's sandbox. The command-form `[tool.herotest]` runs `hero-pytest` from outside the agent-writable project with its own grants, and its `::response` with `output.status: 0` is what `test_before_commit_push` looks for.
+5. **The tests don't need any of this.** The agent runs the project's own `.venv/bin/pytest`: the profile gives the agent an `exec` grant on the `.venv` and on the uv-managed Python it links to, a `read` grant so dyld can load `libpython`, and a `deny_write` that keeps the `.venv` read-only for every process in the box. `uv run pytest` doesn't work, because the Python that the `uv` tool starts can't load `libpython` in `uv`'s sandbox.
